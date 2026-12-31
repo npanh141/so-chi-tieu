@@ -1,17 +1,23 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const TYPES = ['Chi', 'Thu', 'Chuyển'];
-const CK = 'Nạp ck', CHOT = 'Chốt';
+const CK = 'Chứng khoán', CHOT = 'Chốt';
 const START = '2027-01-01';   // chi tiêu trước ngày này nằm trong các trang cũ của Sheet
 
 // Mọi trang *.github.io của cùng tài khoản dùng chung localStorage, nên khóa phải có tiền tố.
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('sct.' + k)) ?? d; } catch { return d; } };
 const store = (k, v) => localStorage.setItem('sct.' + k, JSON.stringify(v));
 
+// Ví này trước đây tên "Nạp ck": đổi cả dữ liệu đã lưu trên máy, để khoản đang chờ gửi không mang tên cũ lên Sheet.
+for (const k of ['entries', 'ops', 'wallets', 'wallet']) {
+  const v = localStorage.getItem('sct.' + k);
+  if (v && v.includes('"Nạp ck"')) localStorage.setItem('sct.' + k, v.replaceAll('"Nạp ck"', JSON.stringify(CK)));
+}
+
 let entries = load('entries', []);   // những gì hiển thị: dữ liệu Sheet + thay đổi chưa gửi
 let ops = load('ops', {});           // thay đổi chưa gửi, theo id
 let items = load('items', { Chi: ['Ăn uống', 'Đi lại', 'Mua sắm', 'Hóa đơn', 'Khác'], Thu: ['Lương', 'Khác'] });
-let wallets = load('wallets', ['Bank', 'Cash', 'Nạp ck'].map(name => ({ name, open: 0 })));
+let wallets = load('wallets', ['Bank', 'Cash', CK].map(name => ({ name, open: 0 })));
 let conf = load('conf', { url: '', token: '' });
 let skipped = load('skipped', 0);
 let lastError = '';
@@ -69,7 +75,7 @@ async function call(ops) {
   } finally { clearTimeout(timer); }
 }
 
-let running = false, again = false;
+let running = false, again = false, waiting = '';   // waiting: câu báo khi xong, chỉ có khi người dùng tự bấm
 async function sync() {
   if (!conf.url || !conf.token) return;
   if (running) { again = true; return; }
@@ -92,8 +98,9 @@ async function sync() {
   }
   running = false;
   render();
-  if (again) { again = false; sync(); }
-  else if (!lastError) askYearly();   // chỉ hỏi khi đã chắc Sheet chưa có câu trả lời
+  if (again) { again = false; return sync(); }
+  if (waiting) { toast(lastError || waiting); waiting = ''; }
+  if (!lastError) askYearly();   // chỉ hỏi khi đã chắc Sheet chưa có câu trả lời
 }
 
 /* ---------- Giao diện ---------- */
@@ -101,6 +108,7 @@ const today = () => { const d = iso(new Date()); return d < START ? START : d; }
 let view = 'add', type = 'Chi', digits = '', neg = false, item = '', editing = null, dateTouched = false, delArmed = false;
 let from = load('wallet', 'Bank'), to = 'Cash';
 let month = today().slice(0, 7);
+const openItems = new Set();
 
 function show(v) {
   if (view === 'add' && v !== 'add' && editing) resetForm();
@@ -158,7 +166,7 @@ function showProfit(chot) {
   $('res-title').textContent = `Lợi nhuận chứng khoán ${p.period}`;
   $('res-profit').textContent = p.text;
   $('res-profit').className = 'total ' + (p.gain < 0 ? 'loss' : 'in');
-  $('res-how').textContent = `Đơn vị: nghìn đồng\nSố dư cuối kỳ ${money(chot.amount)}\nSố dư đầu kỳ ${money(p.open)}\n${p.net < 0 ? 'Rút ròng' : 'Nạp ròng'} ${money(Math.abs(p.net))}`;
+  $('res-how').textContent = `Đơn vị: k (nghìn đồng)\nSố dư cuối kỳ ${money(chot.amount)}\nSố dư đầu kỳ ${money(p.open)}\n${p.net < 0 ? 'Rút ròng' : 'Nạp ròng'} ${money(Math.abs(p.net))}`;
   $('ask-form').hidden = true; $('ask-result').hidden = false;
   $('res-ok').focus();
 }
@@ -177,7 +185,7 @@ function ask(e) {
   const [y, m, d] = e.date.split('-').map(Number), w = wallets.find(x => x.name === e.wallet);
   $('ask-title').textContent = `Số dư ${e.wallet === CK ? 'chứng khoán' : e.wallet} đầu ngày ${d}/${m}/${y}?`;
   $('ask-hint').textContent = 'Tính trước các khoản nạp, rút trong ngày đó. Không còn tiền thì nhập 0.'
-    + (e.amount === undefined && w ? ` App đang tính: ${money(balance(w))} nghìn.` : '');
+    + (e.amount === undefined && w ? ` App đang tính: ${money(balance(w))}k.` : '');
   $('ask-value').value = e.amount === undefined ? '' : money(e.amount);
   $('ask-value').oninput();
   $('ask-form').hidden = false; $('ask-result').hidden = true;
@@ -207,42 +215,41 @@ function renderHead() {
   b.classList.toggle('bad', !!lastError && !running);
   b.textContent = !conf.url ? 'Chưa kết nối'
     : running ? 'Đang đồng bộ…'
-    : n ? `Chờ gửi: ${n}` : lastError ? 'Lỗi đồng bộ' : 'Đã đồng bộ';
+    : n ? `Chờ gửi: ${n}` : lastError ? 'Lỗi đồng bộ' : '';
+  // Bình thường thì ẩn cho gọn, chỉ hiện khi cần để ý.
+  b.hidden = !!conf.url && !lastError && (running || !n);
+  $('wallets').hidden = view !== 'list';   // số dư chỉ xem trong Sổ
   $('wallets').replaceChildren(...wallets.map(w =>
     el('span', {}, el('small', { textContent: w.name }), conf.url ? money(balance(w)) : '–')));
 }
 
-function options(sel, value) {
-  const names = wallets.map(w => w.name);
-  if (!names.includes(value)) names.push(value);
-  sel.replaceChildren(...names.map(n => el('option', { value: n, textContent: n })));
+// Chỉ dựng lại khi danh sách đổi, để đồng bộ xong không làm đóng danh sách đang sổ ra.
+function options(sel, list, value) {
+  const key = JSON.stringify(list);
+  if (sel.dataset.key !== key) {
+    sel.replaceChildren(...list.map(([v, t]) => el('option', { value: v, textContent: t })));
+    sel.dataset.key = key;
+  }
   sel.value = value;
 }
+const walletList = v => [...new Set([...wallets.map(w => w.name), v])].map(n => [n, n]);
 
+const OTHER = '\u0000khác';
 function renderAdd() {
   $('types').replaceChildren(...TYPES.map(t => pressed(el('button', { type: 'button', textContent: t,
     onclick: () => { if (type !== t) item = ''; type = t; renderAdd(); } }), t === type)));
   const move = type === 'Chuyển', minus = neg && !move;
   const a = $('amount');
-  a.replaceChildren((minus ? '−' : '') + money(Number(digits || 0)), el('small', { textContent: ' nghìn' }));
-  a.classList.toggle('zero', !digits);
-  options($('from'), from); options($('to'), to);
+  a.replaceChildren((minus ? '−' : '') + money(Number(digits || 0)), el('small', { textContent: 'k' }));
+  options($('from'), walletList(from), from); options($('to'), walletList(to), to);
   $('from-l').textContent = move ? 'Từ' : 'Ví';
   $('to-w').hidden = !move;
-  $('cats').hidden = move;
+  $('item-w').hidden = move;
   if (!move) {
-    // Nút mục chỉ lấy từ trang "Mục" của Sheet (mục hay dùng). Mục gõ ở "+ Mục khác" chỉ hiện khi đang chọn, không thành nút mới.
+    // Danh sách lấy từ trang "Mục" của Sheet. Mục gõ ở "Mục khác" chỉ hiện khi đang chọn, không thành mục mới.
     const all = [...new Set([...items[type], item])].filter(Boolean);
-    const other = el('button', { type: 'button', textContent: '+ Mục khác', onclick: () => {
-      const inp = el('input', { type: 'text', maxLength: 40, placeholder: 'Tên mục', enterKeyHint: 'done' });
-      inp.setAttribute('aria-label', 'Tên mục mới');
-      const done = () => { const v = inp.value.trim(); if (v) item = all.find(x => x.toLowerCase() === v.toLowerCase()) || v; renderAdd(); };
-      inp.onblur = done;
-      inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
-      other.replaceWith(inp); inp.focus();
-    } });
-    $('cats').replaceChildren(...all.map(c => pressed(el('button', { type: 'button', textContent: c,
-      onclick: () => { item = c; for (const b of $('cats').children) if (b !== other) pressed(b, b.textContent === c); } }), c === item)), other);
+    options($('item'), [['', 'Chọn mục'], ...all.map(c => [c, c]), [OTHER, '+ Mục khác…']], item);
+    $('item').classList.toggle('empty', !item);
   }
   $('save').textContent = editing ? 'Lưu thay đổi' : 'Lưu';
   $('edit-actions').hidden = !editing;
@@ -258,31 +265,55 @@ function renderList() {
   $('month-in').textContent = `Thu ${money(sum(list, 'Thu'))}`;
   $('skipped').hidden = !skipped;
   $('skipped').textContent = `${skipped} dòng trong Sheet thiếu ngày, loại, ví hoặc số tiền hợp lệ nên không hiện ở đây.`;
-  const days = [...new Set(list.map(e => e.date))].sort().reverse();
-  $('list').replaceChildren(...(days.length ? days.flatMap(d => {
+  $('list').replaceChildren(...(list.length ? [...byItem(list), ...byDay(list, sum)]
+    : [el('p', { className: 'hint', textContent: 'Tháng này chưa có khoản nào.' })]));
+}
+
+const dayName = (d, weekday) => new Date(d + 'T12:00:00').toLocaleDateString('vi-VN', { weekday, day: 'numeric', month: 'numeric' });
+const small = parts => el('small', { textContent: parts.filter(Boolean).join(' · ') });
+
+function byDay(list, sum) {
+  return [...new Set(list.map(e => e.date))].sort().reverse().flatMap(d => {
     const of = list.filter(e => e.date === d).reverse();
-    const label = new Date(d + 'T12:00:00').toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
     return [
-      el('div', { className: 'day' }, el('span', { textContent: label }), el('span', { textContent: money(sum(of, 'Chi')) })),
+      el('div', { className: 'day' }, el('span', { textContent: dayName(d, 'long') }), el('span', { textContent: money(sum(of, 'Chi')) })),
       el('div', {}, ...of.map(e => {
         const move = e.type === 'Chuyển';
         return el('button', { className: 'item', type: 'button', onclick: () => e.type === CHOT ? ask(e) : startEdit(e) },
-          el('span', {}, move ? `${e.wallet} → ${e.item}` : e.item, el('small', { textContent: [move ? 'Chuyển' : e.wallet, e.type === CHOT && e.wallet === CK && (p => `Lợi nhuận ${p.period}: ${p.text}`)(profit(e)), e.note].filter(Boolean).join(' · ') })),
+          el('span', {}, move ? `${e.wallet} → ${e.item}` : e.item,
+            small([move ? 'Chuyển' : e.wallet, e.type === CHOT && e.wallet === CK && (p => `Lợi nhuận ${p.period}: ${p.text}`)(profit(e)), e.note])),
           el('b', { className: e.type === 'Thu' ? 'in' : '', textContent: (e.type === 'Thu' && e.amount > 0 ? '+' : '') + money(e.amount) }));
       }))
     ];
-  }) : [el('p', { className: 'hint', textContent: 'Tháng này chưa có khoản nào.' })]));
+  });
+}
+
+// Tổng chi từng mục trong tháng, nhiều nhất lên đầu; chạm vào mục để xem các khoản bên trong.
+function byItem(list) {
+  const groups = new Map();
+  for (const e of list) if (e.type === 'Chi') groups.set(e.item, [...(groups.get(e.item) || []), e]);
+  const rows = [...groups].map(([name, of]) => ({ name, of, total: of.reduce((s, e) => s + e.amount, 0) })).sort((a, b) => b.total - a.total);
+  const all = rows.reduce((s, r) => s + r.total, 0), max = Math.max(1, ...rows.map(r => r.total));
+  if (!rows.length) return [];
+  return [el('div', { className: 'groups' }, ...rows.map(r => {
+    const bar = el('i', {});
+    bar.style.width = Math.max(0, r.total / max * 100) + '%';
+    const d = el('details', { open: openItems.has(r.name) },
+      el('summary', {}, el('span', { textContent: r.name }), el('u', {}, bar),
+        el('small', { textContent: all > 0 && r.total > 0 ? (Math.round(r.total / all * 100) || '<1') + '%' : '' }),
+        el('b', { textContent: money(r.total) })),
+      ...r.of.sort((a, b) => a.date < b.date ? 1 : -1).map(e => el('button', { type: 'button', onclick: () => startEdit(e) },
+        el('span', {}, dayName(e.date, 'short'), small([e.wallet, e.note])), el('b', { textContent: money(e.amount) }))));
+    d.ontoggle = () => { d.open ? openItems.add(r.name) : openItems.delete(r.name); };
+    return d;
+  }))];
 }
 
 function render() {
   renderHead();
   // Đang gõ tên mục mới thì không vẽ lại, tránh mất chữ khi đồng bộ xong.
-  if (view === 'add' && !$('cats').querySelector('input')) renderAdd();
+  if (view === 'add' && $('item-new').hidden) renderAdd();
   if (view === 'list') renderList();
-  if (view === 'set') {
-    $('set-msg').textContent = !conf.url ? '' : running ? 'Đang kết nối…' : lastError || 'Đã kết nối với Google Sheet.';
-    $('set-msg').classList.toggle('bad', !!lastError && !running);
-  }
   document.querySelectorAll('nav button').forEach(b =>
     b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 }
@@ -299,6 +330,17 @@ for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '±', '0', '⌫'])
   if (k === '±') b.setAttribute('aria-label', 'Đổi dấu, dùng khi được hoàn tiền');
   $('pad').append(b);
 }
+$('item').onchange = () => {
+  if ($('item').value !== OTHER) { item = $('item').value; return renderAdd(); }
+  $('item').hidden = true; $('item-new').hidden = false; $('item-new').value = ''; $('item-new').focus();
+};
+$('item-new').onblur = () => {
+  const v = $('item-new').value.trim();
+  if (v) item = items[type].find(x => x.toLowerCase() === v.toLowerCase()) || v;
+  $('item').hidden = false; $('item-new').hidden = true;
+  renderAdd();
+};
+$('item-new').onkeydown = e => { if (e.key === 'Enter') $('item-new').blur(); };
 $('from').onchange = () => { from = $('from').value; };
 $('to').onchange = () => { to = $('to').value; };
 
@@ -313,7 +355,7 @@ $('save').onclick = () => {
   const wasEdit = !!editing;
   try { commit(op); } catch { return toast('Máy không lưu được, có thể đã hết bộ nhớ'); }
   if (!wasEdit && !move) store('wallet', from);
-  toast(`Đã lưu ${op.type.toLowerCase()} ${money(op.amount)} nghìn`);
+  toast(`Đã lưu ${op.type.toLowerCase()} ${money(op.amount)}k`);
   resetForm();
   wasEdit ? show('list') : render();
 };
@@ -336,12 +378,20 @@ $('sync').onclick = () => {
   if (lastError) toast(lastError);
   sync();
 };
+// Link trong ô đang là link đã kết nối thì nút là "Đồng bộ", còn lại là "Kết nối".
+const sameLink = () => !!conf.url && $('link').value.trim() === `${conf.url}?token=${conf.token}`;
+const nameConnect = () => { $('connect').textContent = sameLink() ? 'Đồng bộ' : 'Kết nối'; };
+$('link').oninput = nameConnect;
 $('connect').onclick = () => {
   const m = $('link').value.trim().match(/^(https:\/\/script\.google\.com\/[^?#]+\/exec)\?token=([\w-]+)$/);
   if (!m) return toast('Link phải có dạng https://script.google.com/…/exec?token=…');
+  const done = $('connect').textContent;
   conf = { url: m[1], token: m[2] };
   store('conf', conf);
   lastError = '';
+  toast(`Đang ${done.toLowerCase()}…`);
+  waiting = `Đã ${done.toLowerCase()}`;
+  nameConnect();
   sync();
 };
 
@@ -355,6 +405,7 @@ document.addEventListener('visibilitychange', wake);
 addEventListener('online', sync);
 
 if (conf.url) $('link').value = conf.url + '?token=' + conf.token;
+nameConnect();
 resetForm();
 render();
 sync();

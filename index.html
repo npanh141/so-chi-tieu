@@ -26,13 +26,13 @@
   <section id="v-add">
     <div class="seg" id="types" role="group" aria-label="Loại"></div>
     <div class="amount" id="amount" role="status" aria-label="Số tiền"></div>
-    <div class="row">
+    <div class="fields">
       <label class="pick"><span id="from-l">Ví</span><select id="from"></select></label>
       <label class="pick" id="to-w"><span>Đến</span><select id="to"></select></label>
       <label class="pick"><span>Ngày</span><input id="date" type="date" min="2027-01-01"></label>
+      <label class="pick" id="item-w"><span>Mục</span><select id="item"></select><input id="item-new" type="text" maxlength="40" placeholder="Tên mục" autocomplete="off" enterkeyhint="done" hidden></label>
+      <label class="pick"><span>Ghi chú</span><input id="note" type="text" maxlength="200" placeholder="Không bắt buộc" autocomplete="off" enterkeyhint="done"></label>
     </div>
-    <div class="cats" id="cats" role="group" aria-label="Mục"></div>
-    <input id="note" type="text" maxlength="200" placeholder="Ghi chú" aria-label="Ghi chú" autocomplete="off" enterkeyhint="done">
     <div class="pad" id="pad"></div>
     <button id="save" class="primary" type="button">Lưu</button>
     <div class="row" id="edit-actions" hidden>
@@ -55,10 +55,7 @@
     <label>Link kết nối
       <input id="link" type="text" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec?token=…" autocomplete="off" autocapitalize="off" spellcheck="false">
     </label>
-    <button id="connect" class="primary" type="button">Lưu và kết nối</button>
-    <p id="set-msg" class="hint" role="status"></p>
-    <p class="hint">Link chỉ lưu trên máy này; ai có link đều đọc và ghi được sổ, nên đừng gửi cho người khác. Khi chưa kết nối bạn vẫn ghi được, app sẽ gửi lên Sheet sau.</p>
-    <p class="hint">Mọi số tiền tính theo nghìn đồng. Để đổi danh sách mục, sửa trang “Mục” trong Google Sheet rồi đồng bộ lại.</p>
+    <button id="connect" class="primary" type="button">Kết nối</button>
   </section>
 </main>
 
@@ -71,7 +68,7 @@
   <form id="ask-form">
     <h2 id="ask-title"></h2>
     <p class="hint" id="ask-hint"></p>
-    <input id="ask-value" type="text" inputmode="numeric" maxlength="11" placeholder="Nghìn đồng" aria-label="Số dư, nghìn đồng" autocomplete="off">
+    <input id="ask-value" type="text" inputmode="numeric" maxlength="11" placeholder="Đơn vị k" aria-label="Số dư, nghìn đồng" autocomplete="off">
     <p class="hint" id="ask-full"></p>
     <button class="primary" type="submit">Lưu số dư</button>
     <button id="ask-later" type="button">Để sau</button>

@@ -9,7 +9,7 @@ const CHOT = 'Chốt'; // số dư của một ví đầu ngày ghi trên dòng;
 const LOAI = ['Chi', 'Thu', 'Chuyển', CHOT];
 const NAM_DAU = 2027;
 const NAM_CU = '1-26'; // trang cũ để lấy số dư đầu kỳ
-const CK = 'Nạp ck';
+const CK = 'Chứng khoán';
 const VI = [['Bank', 'I5'], ['Cash', 'T5'], [CK, ''], ['Tiết kiệm', '']]; // tên ví, ô số dư cuối ở trang cũ (trống = bắt đầu từ 0)
 
 /** Chạy một lần. Chỉ thêm trang mới, không sửa trang cũ. Chạy lại không mất dữ liệu. */
