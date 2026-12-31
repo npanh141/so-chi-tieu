@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101716">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sổ chi tiêu">
+<title>Sổ chi tiêu</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div id="wallets" class="wallets" aria-label="Số dư các ví (nghìn đồng)"></div>
+  <button id="sync" class="sync" type="button" aria-live="polite"></button>
+</header>
+
+<main>
+  <section id="v-add">
+    <div class="seg" id="types" role="group" aria-label="Loại"></div>
+    <div class="amount" id="amount" role="status" aria-label="Số tiền"></div>
+    <div class="row">
+      <label class="pick"><span id="from-l">Ví</span><select id="from"></select></label>
+      <label class="pick" id="to-w"><span>Đến</span><select id="to"></select></label>
+      <label class="pick"><span>Ngày</span><input id="date" type="date" min="2027-01-01"></label>
+    </div>
+    <div class="cats" id="cats" role="group" aria-label="Mục"></div>
+    <input id="note" type="text" maxlength="200" placeholder="Ghi chú" aria-label="Ghi chú" autocomplete="off" enterkeyhint="done">
+    <div class="pad" id="pad"></div>
+    <button id="save" class="primary" type="button">Lưu</button>
+    <div class="row" id="edit-actions" hidden>
+      <button id="cancel" type="button">Hủy sửa</button>
+      <button id="del" class="danger" type="button">Xóa khoản này</button>
+    </div>
+  </section>
+
+  <section id="v-list" hidden>
+    <div class="month">
+      <button id="prev" type="button" aria-label="Tháng trước">‹</button>
+      <div><div id="month-name"></div><div id="month-total" class="total"></div><div id="month-in"></div></div>
+      <button id="next" type="button" aria-label="Tháng sau">›</button>
+    </div>
+    <p id="skipped" class="hint" hidden></p>
+    <div id="list"></div>
+  </section>
+
+  <section id="v-set" hidden>
+    <label>Link kết nối
+      <input id="link" type="text" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec?token=…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </label>
+    <button id="connect" class="primary" type="button">Lưu và kết nối</button>
+    <p id="set-msg" class="hint" role="status"></p>
+    <p class="hint">Link chỉ lưu trên máy này; ai có link đều đọc và ghi được sổ, nên đừng gửi cho người khác. Khi chưa kết nối bạn vẫn ghi được, app sẽ gửi lên Sheet sau.</p>
+    <p class="hint">Mọi số tiền tính theo nghìn đồng. Để đổi danh sách mục, sửa trang “Mục” trong Google Sheet rồi đồng bộ lại.</p>
+  </section>
+</main>
+
+<nav>
+  <button type="button" data-view="add">Ghi</button>
+  <button type="button" data-view="list">Sổ</button>
+  <button type="button" data-view="set">Cài đặt</button>
+</nav>
+<dialog id="ask" aria-labelledby="ask-title">
+  <form id="ask-form">
+    <h2 id="ask-title"></h2>
+    <p class="hint" id="ask-hint"></p>
+    <input id="ask-value" type="text" inputmode="numeric" maxlength="11" placeholder="Nghìn đồng" aria-label="Số dư, nghìn đồng" autocomplete="off">
+    <p class="hint" id="ask-full"></p>
+    <button class="primary" type="submit">Lưu số dư</button>
+    <button id="ask-later" type="button">Để sau</button>
+  </form>
+  <div id="ask-result" hidden>
+    <h2 id="res-title"></h2>
+    <div id="res-profit" class="total"></div>
+    <p class="hint" id="res-how"></p>
+    <button id="res-ok" class="primary" type="button">Xong</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
