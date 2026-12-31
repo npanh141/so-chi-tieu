@@ -234,7 +234,6 @@ function options(sel, list, value) {
 }
 const walletList = v => [...new Set([...wallets.map(w => w.name), v])].map(n => [n, n]);
 
-const OTHER = '\u0000khác';
 function renderAdd() {
   $('types').replaceChildren(...TYPES.map(t => pressed(el('button', { type: 'button', textContent: t,
     onclick: () => { if (type !== t) item = ''; type = t; renderAdd(); } }), t === type)));
@@ -245,12 +244,8 @@ function renderAdd() {
   $('from-l').textContent = move ? 'Từ' : 'Ví';
   $('to-w').hidden = !move;
   $('item-w').hidden = move;
-  if (!move) {
-    // Danh sách lấy từ trang "Mục" của Sheet. Mục gõ ở "Mục khác" chỉ hiện khi đang chọn, không thành mục mới.
-    const all = [...new Set([...items[type], item])].filter(Boolean);
-    options($('item'), [['', 'Chọn mục'], ...all.map(c => [c, c]), [OTHER, '+ Mục khác…']], item);
-    $('item').classList.toggle('empty', !item);
-  }
+  $('item').textContent = item || 'Chọn mục';
+  $('item').classList.toggle('empty', !item);
   $('save').textContent = editing ? 'Lưu thay đổi' : 'Lưu';
   $('edit-actions').hidden = !editing;
   $('del').textContent = delArmed ? 'Chạm lần nữa để xóa' : 'Xóa khoản này';
@@ -311,8 +306,7 @@ function byItem(list) {
 
 function render() {
   renderHead();
-  // Đang gõ tên mục mới thì không vẽ lại, tránh mất chữ khi đồng bộ xong.
-  if (view === 'add' && $('item-new').hidden) renderAdd();
+  if (view === 'add') renderAdd();
   if (view === 'list') renderList();
   document.querySelectorAll('nav button').forEach(b =>
     b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -330,17 +324,20 @@ for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '±', '0', '⌫'])
   if (k === '±') b.setAttribute('aria-label', 'Đổi dấu, dùng khi được hoàn tiền');
   $('pad').append(b);
 }
-$('item').onchange = () => {
-  if ($('item').value !== OTHER) { item = $('item').value; return renderAdd(); }
-  $('item').hidden = true; $('item-new').hidden = false; $('item-new').value = ''; $('item-new').focus();
+// Danh sách lấy từ trang "Mục" của Sheet. Mục gõ ở ô "Mục khác" chỉ hiện khi đang chọn, không thành mục mới.
+const choose = c => { item = c; $('choose').close(); renderAdd(); };
+$('item').onclick = () => {
+  $('choose-list').replaceChildren(...[...new Set([...items[type], item])].filter(Boolean).map(c =>
+    pressed(el('button', { type: 'button', textContent: c, onclick: () => choose(c) }), c === item)));
+  $('item-new').value = '';
+  $('choose').showModal();
 };
-$('item-new').onblur = () => {
+$('choose-form').onsubmit = e => {
+  e.preventDefault();
   const v = $('item-new').value.trim();
-  if (v) item = items[type].find(x => x.toLowerCase() === v.toLowerCase()) || v;
-  $('item').hidden = false; $('item-new').hidden = true;
-  renderAdd();
+  if (v) choose(items[type].find(x => x.toLowerCase() === v.toLowerCase()) || v);
 };
-$('item-new').onkeydown = e => { if (e.key === 'Enter') $('item-new').blur(); };
+$('choose').onclick = e => { if (e.target === $('choose')) $('choose').close(); };   // chạm ra ngoài thì đóng
 $('from').onchange = () => { from = $('from').value; };
 $('to').onchange = () => { to = $('to').value; };
 

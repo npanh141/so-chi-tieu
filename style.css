@@ -3,7 +3,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
-header,main{max-width:480px;margin:auto;padding:0 20px}
+header,main{width:100%;max-width:480px;margin:0 auto;padding:0 20px}
 header{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:6px}
 main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 button,input,select{font:inherit;color:inherit}
@@ -61,10 +61,10 @@ dialog h2{font-size:20px;line-height:1.25;margin:0 0 8px}
 .loss{color:var(--bad)}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;margin-bottom:34px}
 .pick{margin:0;min-width:0;font-weight:400;font-size:14px;color:var(--mute)}
-.pick input,.pick select{margin:6px 0 0;font-size:16px;color:var(--ink);height:48px;padding:0 12px}
-.pick select{appearance:none;-webkit-appearance:none;padding-right:30px;text-overflow:ellipsis;background:linear-gradient(45deg,transparent 50%,var(--mute) 50%) right 18px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--mute) 50%) right 12px center/6px 6px no-repeat,var(--card)}
-.pick select.empty,.pick ::placeholder{color:var(--mute)}
-@media(max-height:760px){.primary{min-height:44px}.pad{gap:8px;margin-bottom:10px}.pad button{height:46px;min-height:46px}.amount{font-size:40px;padding:8px 2px 10px}.fields{gap:10px 14px;margin-bottom:24px}.pick input,.pick select{height:44px;margin-top:3px}header{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:4px}}
+.pick input,.pick select,.pick button{margin:6px 0 0;font-size:16px;color:var(--ink);height:48px;padding:0 12px}
+.pick button{width:100%;text-align:left;white-space:nowrap;overflow:hidden}
+.pick select,.pick button{appearance:none;-webkit-appearance:none;padding-right:30px;text-overflow:ellipsis;background:linear-gradient(45deg,transparent 50%,var(--mute) 50%) right 18px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--mute) 50%) right 12px center/6px 6px no-repeat,var(--card)}
+.pick button.empty,.pick ::placeholder{color:var(--mute)}
 .groups{background:var(--card);border-radius:12px;padding:8px 16px}
 .groups summary{display:grid;grid-template-columns:minmax(84px,30%) 1fr 34px auto;gap:10px;align-items:center;min-height:44px;cursor:pointer;list-style:none}
 .groups summary::-webkit-details-marker{display:none}
@@ -76,3 +76,22 @@ dialog h2{font-size:20px;line-height:1.25;margin:0 0 8px}
 .groups button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:8px 0 8px 14px;min-height:48px}
 .groups button b{font-weight:400}.groups button small{margin-left:8px}
 .groups details[open]{padding-bottom:10px}
+/* Màn Ghi: mỗi khối (loại, số tiền, các ô, bàn phím, nút Lưu) giữ khoảng cách bên trong, phần màn hình còn trống chia đều vào giữa các khối. */
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+main{flex:1;display:flex;flex-direction:column}
+#v-add{flex:1;padding-top:10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;max-height:780px}
+#v-add>*{margin-bottom:0;flex:none}
+#v-add .amount{padding:0 2px;line-height:1.1}
+#v-add .amount.long{line-height:57px}
+@media(max-height:760px){header{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:4px}#v-add{padding-top:18px}.primary{min-height:46px}.pad{gap:9px}.pad button{height:49px;min-height:49px}.amount{font-size:42px}#v-add .amount.long{line-height:46px}.fields{gap:14px}.pick input,.pick select,.pick button{height:44px;min-height:44px;margin-top:4px}}
+@media(max-height:700px){#v-add{padding-top:6px}.pad button{height:46px;min-height:46px}.fields{gap:10px 14px}}
+/* Cửa sổ chọn mục: hai cột cho khỏi phải kéo dài */
+#choose{padding:0;max-height:calc(100vh - 40px)}
+#choose>div{padding:20px 18px}
+#choose h2{margin-bottom:14px}
+#choose-list{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#choose-list button{min-height:46px;padding:4px 10px;line-height:1.2;overflow-wrap:anywhere}
+#choose-list button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+#choose-form{display:flex;gap:9px;margin-top:16px}
+#choose-form input{flex:1}
+#choose-form button{flex:none;color:var(--acc);font-weight:600}

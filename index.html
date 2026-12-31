@@ -30,7 +30,7 @@
       <label class="pick"><span id="from-l">Ví</span><select id="from"></select></label>
       <label class="pick" id="to-w"><span>Đến</span><select id="to"></select></label>
       <label class="pick"><span>Ngày</span><input id="date" type="date" min="2027-01-01"></label>
-      <label class="pick" id="item-w"><span>Mục</span><select id="item"></select><input id="item-new" type="text" maxlength="40" placeholder="Tên mục" autocomplete="off" enterkeyhint="done" hidden></label>
+      <div class="pick" id="item-w"><span id="item-l">Mục</span><button id="item" type="button" aria-haspopup="dialog" aria-labelledby="item-l item"></button></div>
       <label class="pick"><span>Ghi chú</span><input id="note" type="text" maxlength="200" placeholder="Không bắt buộc" autocomplete="off" enterkeyhint="done"></label>
     </div>
     <div class="pad" id="pad"></div>
@@ -64,6 +64,17 @@
   <button type="button" data-view="list">Sổ</button>
   <button type="button" data-view="set">Cài đặt</button>
 </nav>
+<dialog id="choose" aria-labelledby="choose-title">
+  <div>
+    <h2 id="choose-title">Chọn mục</h2>
+    <div id="choose-list"></div>
+    <form id="choose-form">
+      <input id="item-new" type="text" maxlength="40" placeholder="Mục khác" aria-label="Mục khác" autocomplete="off" enterkeyhint="done">
+      <button type="submit">Chọn</button>
+    </form>
+  </div>
+</dialog>
+
 <dialog id="ask" aria-labelledby="ask-title">
   <form id="ask-form">
     <h2 id="ask-title"></h2>
