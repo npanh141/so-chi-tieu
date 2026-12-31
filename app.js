@@ -231,8 +231,8 @@ function renderAdd() {
   $('to-w').hidden = !move;
   $('cats').hidden = move;
   if (!move) {
-    // Mục trong Sheet trước, rồi các mục đã gõ trong app từ ngày START (khoản cũ nhập từ trang cũ không đưa vào đây).
-    const all = [...new Set([...items[type], ...entries.filter(e => e.type === type && e.date >= START).map(e => e.item), item])].filter(Boolean);
+    // Nút mục chỉ lấy từ trang "Mục" của Sheet (mục hay dùng). Mục gõ ở "+ Mục khác" chỉ hiện khi đang chọn, không thành nút mới.
+    const all = [...new Set([...items[type], item])].filter(Boolean);
     const other = el('button', { type: 'button', textContent: '+ Mục khác', onclick: () => {
       const inp = el('input', { type: 'text', maxLength: 40, placeholder: 'Tên mục', enterKeyHint: 'done' });
       inp.setAttribute('aria-label', 'Tên mục mới');
