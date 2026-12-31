@@ -184,12 +184,34 @@ function dongBo_(ops) {
     entries.push({ id: id, date: Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), type: r[1], wallet: String(r[2]), item: String(r[3]), amount: r[4], note: String(r[5]) });
   });
 
+  themMuc_(mc, entries);
   const muc = doc_(mc, 2), cot = i => muc.map(r => String(r[i]).trim()).filter(String);
   return {
     ok: true, entries: entries, skipped: skipped,
     items: { Chi: cot(0), Thu: cot(1) },
     wallets: th.getRange(4, 1, VI.length, 2).getValues().map(r => ({ name: String(r[0]), open: Number(r[1]) || 0 }))
   };
+}
+
+/** Mục mới gõ trong app (từ 1/1/2027) tự được ghi thêm vào trang "Mục": cột A cho Chi, cột B cho Thu. */
+function themMuc_(mc, entries) {
+  const cot = { Chi: 1, Thu: 2 }, bat = NAM_DAU + '-01-01';
+  Object.keys(cot).forEach(loai => {
+    const c = cot[loai], max = mc.getMaxRows();
+    const vals = max > 1 ? mc.getRange(2, c, max - 1, 1).getValues().map(r => String(r[0]).trim()) : [];
+    const co = {};
+    let cuoi = 0;
+    vals.forEach((t, i) => { if (t) { co[t.toLowerCase()] = true; cuoi = i + 1; } });
+    const moi = [];
+    entries.forEach(e => {
+      const t = e.item.trim();
+      if (e.type === loai && e.date >= bat && t && !co[t.toLowerCase()]) { co[t.toLowerCase()] = true; moi.push([chu_(t)]); }
+    });
+    if (!moi.length) return;
+    const dong = cuoi + 2, thieu = dong + moi.length - 1 - max;
+    if (thieu > 0) mc.insertRowsAfter(max, thieu);
+    mc.getRange(dong, c, moi.length, 1).setValues(moi);
+  });
 }
 
 function doc_(sh, cols) {
