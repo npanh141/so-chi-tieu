@@ -18,6 +18,7 @@ let entries = load('entries', []);   // những gì hiển thị: dữ liệu Sh
 let ops = load('ops', {});           // thay đổi chưa gửi, theo id
 let items = load('items', { Chi: ['Ăn uống', 'Đi lại', 'Mua sắm', 'Hóa đơn', 'Khác'], Thu: ['Lương', 'Khác'] });
 let wallets = load('wallets', ['Bank', 'Cash', CK].map(name => ({ name, open: 0 })));
+let salaries = load('salaries', []);  // các mức lương [tháng bắt đầu, nghìn đồng], cũ trước mới sau
 let conf = load('conf', { url: '', token: '' });
 let skipped = load('skipped', 0);
 let lastError = '';
@@ -75,6 +76,20 @@ async function call(ops) {
   } finally { clearTimeout(timer); }
 }
 
+// Dòng dạng "Lương từ tháng/năm: số tiền" trong trang "Mục" là mức lương, không phải tên mục. Số tiền gõ theo nghìn hay theo đồng đều hiểu.
+function readItems(all) {
+  salaries = [];
+  const keep = x => {
+    const m = x.normalize('NFC').match(/^lương từ (?:tháng )?(\d{1,2})[/-](\d{4})\D+(\d[\d.,]*)/i);
+    const n = m && Number(m[3].replace(/\D/g, ''));
+    if (!n || m[1] < 1 || m[1] > 12) return true;
+    salaries.push([`${m[2]}-${pad2(Number(m[1]))}`, n >= 1e6 ? n / 1000 : n]);
+    return false;
+  };
+  items = { Chi: all.Chi.filter(keep), Thu: all.Thu.filter(keep) };
+  salaries.sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
+
 let running = false, again = false, waiting = '';   // waiting: câu báo khi xong, chỉ có khi người dùng tự bấm
 async function sync() {
   if (!conf.url || !conf.token) return;
@@ -89,9 +104,9 @@ async function sync() {
     for (const s of sent) if (left[s.id] && left[s.id].rev === s.rev) delete left[s.id];
     ops = left;
     entries = Object.values(ops).reduce(applyOp, data.entries);
-    items = data.items; wallets = data.wallets;
+    readItems(data.items); wallets = data.wallets;
     skipped = data.skipped;
-    store('entries', entries); store('ops', ops); store('items', items); store('wallets', wallets); store('skipped', skipped);
+    store('entries', entries); store('ops', ops); store('items', items); store('salaries', salaries); store('wallets', wallets); store('skipped', skipped);
     lastError = '';
   } catch (e) {
     lastError = e.message;
@@ -257,7 +272,8 @@ function renderList() {
   const list = entries.filter(e => e.date.startsWith(month));
   const sum = (l, t) => l.reduce((s, e) => s + (e.type === t ? e.amount : 0), 0);
   $('month-total').textContent = money(sum(list, 'Chi'));
-  $('month-in').textContent = `Thu ${money(sum(list, 'Thu'))}`;
+  const spent = percent(sum(list, 'Chi'));
+  $('month-in').textContent = `Thu ${money(sum(list, 'Thu'))}` + (spent && ` · Chi ${spent} lương`);
   $('skipped').hidden = !skipped;
   $('skipped').textContent = `${skipped} dòng trong Sheet thiếu ngày, loại, ví hoặc số tiền hợp lệ nên không hiện ở đây.`;
   $('list').replaceChildren(...(list.length ? [...byItem(list), ...byDay(list, sum)]
@@ -284,18 +300,24 @@ function byDay(list, sum) {
 }
 
 // Tổng chi từng mục trong tháng, nhiều nhất lên đầu; chạm vào mục để xem các khoản bên trong.
+// Chia cho mức lương áp dụng ở tháng đang xem; tháng trước mức đầu tiên thì dùng mức đầu tiên.
+const percent = n => {
+  const [, pay] = salaries.filter(s => s[0] <= month).at(-1) || salaries[0] || [];
+  return n > 0 && pay ? (Math.round(n / pay * 100) || '<1') + '%' : '';
+};
+
 function byItem(list) {
   const groups = new Map();
   for (const e of list) if (e.type === 'Chi') groups.set(e.item, [...(groups.get(e.item) || []), e]);
   const rows = [...groups].map(([name, of]) => ({ name, of, total: of.reduce((s, e) => s + e.amount, 0) })).sort((a, b) => b.total - a.total);
-  const all = rows.reduce((s, r) => s + r.total, 0), max = Math.max(1, ...rows.map(r => r.total));
+  const max = Math.max(1, ...rows.map(r => r.total));
   if (!rows.length) return [];
   return [el('div', { className: 'groups' }, ...rows.map(r => {
     const bar = el('i', {});
     bar.style.width = Math.max(0, r.total / max * 100) + '%';
     const d = el('details', { open: openItems.has(r.name) },
       el('summary', {}, el('span', { textContent: r.name }), el('u', {}, bar),
-        el('small', { textContent: all > 0 && r.total > 0 ? (Math.round(r.total / all * 100) || '<1') + '%' : '' }),
+        el('small', { textContent: percent(r.total) }),
         el('b', { textContent: money(r.total) })),
       ...r.of.sort((a, b) => a.date < b.date ? 1 : -1).map(e => el('button', { type: 'button', onclick: () => startEdit(e) },
         el('span', {}, dayName(e.date, 'short'), small([e.wallet, e.note])), el('b', { textContent: money(e.amount) }))));

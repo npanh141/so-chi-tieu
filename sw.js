@@ -1,5 +1,5 @@
 // Đổi VERSION mỗi khi sửa app, nếu không điện thoại sẽ tiếp tục dùng bản cũ.
-const VERSION = '8';
+const VERSION = '9';
 const PREFIX = 'so-chi-tieu-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
