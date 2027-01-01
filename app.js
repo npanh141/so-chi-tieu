@@ -230,9 +230,7 @@ function renderHead() {
   b.classList.toggle('bad', !!lastError && !running);
   b.textContent = !conf.url ? 'Chưa kết nối'
     : running ? 'Đang đồng bộ…'
-    : n ? `Chờ gửi: ${n}` : lastError ? 'Lỗi đồng bộ' : '';
-  // Bình thường thì ẩn cho gọn, chỉ hiện khi cần để ý.
-  b.hidden = !!conf.url && !lastError && (running || !n);
+    : n ? `Chờ gửi: ${n}` : lastError ? 'Lỗi đồng bộ' : 'Đã đồng bộ ✓';
   $('wallets').hidden = view !== 'list';   // số dư chỉ xem trong Sổ
   $('wallets').replaceChildren(...wallets.map(w =>
     el('span', {}, el('small', { textContent: w.name }), conf.url ? money(balance(w)) : '–')));
